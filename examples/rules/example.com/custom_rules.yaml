@@ -1,0 +1,20 @@
+rules:
+- ref: block_known_bad_paths
+  description: "[GIT] - Block requests to well-known exploit paths"
+  enabled: true
+  action: block
+  expression: (http.request.uri.path in {"/.env" "/.git/config"})
+- ref: partner_monitoring_skip
+  description: "[GIT] - Skip rate limiting for the partner uptime monitor (expires 2027-01-31)"
+  enabled: true
+  action: skip
+  action_parameters:
+    phases: [http_ratelimit]
+  logging:
+    enabled: true
+  expression: (ip.src in {203.0.113.0/28} and http.host eq "status.example.com")
+- ref: wp_login_outside_range
+  description: "[GIT] - Observe logins to /wp-login.php from outside the admin range"
+  enabled: true
+  action: log
+  expression: (http.request.uri.path eq "/wp-login.php" and not ip.src in {198.51.100.0/24})

@@ -1,0 +1,63 @@
+# Example pipeline. Replace rulesctl / variable names with your own.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages: [validate, plan, pull, apply, sync]
+
+variables:
+  GIT_DEPTH: "0"                 # full history to diff against the pre-merge commit
+  RULES_APPLY_ENABLED: "false"   # CI does NOT write to Cloudflare by default
+
+validate:
+  stage: validate
+  script: [python -m rulesctl validate]
+
+test:
+  stage: validate
+  rules: [{if: $CI_PIPELINE_SOURCE == "merge_request_event"}]
+  script: [pytest -q]
+
+secret-scan:
+  stage: validate
+  script: ["git ls-files -z | xargs -0 python scripts/secret_scan.py"]
+
+safety:
+  stage: validate
+  rules: [{if: $CI_PIPELINE_SOURCE == "merge_request_event"}]
+  script: [python -m rulesctl check --base auto]   # reads rules-critical-approved from CI_MERGE_REQUEST_LABELS
+
+plan:
+  stage: plan
+  rules: [{if: $CI_PIPELINE_SOURCE == "merge_request_event"}]
+  script: [python -m rulesctl plan --base auto --live --out plan.json --summary plan.txt]
+  artifacts: {paths: [plan.txt, plan.json], expire_in: 30 days}
+
+pull:                            # snapshot before any change = backup
+  stage: pull
+  rules: [{if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CF_RULES_READ}]
+  script: [python -m rulesctl pull --out live --include-unmanaged]
+  artifacts: {paths: [live/], expire_in: 90 days}
+
+apply:
+  stage: apply
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push" && $RULES_APPLY_ENABLED == "true"
+  needs: [validate, pull]
+  resource_group: cloudflare     # never two pipelines writing at once
+  environment: {name: cloudflare-production}
+  script:
+    - rc=0; python -m rulesctl plan --base auto --out plan.json --detailed-exitcode || rc=$?
+    - '[ "$rc" = 0 ] && exit 0; [ "$rc" != 2 ] && exit "$rc"'   # 0 = no rule change → no API call
+    - python -m rulesctl apply --plan plan.json ${FAIL_ON_DRIFT:+--fail-on-drift}
+
+sync:                            # bring live back into Git, commit [skip ci]
+  stage: sync
+  needs: [{job: apply, optional: true}]
+  resource_group: cloudflare
+  rules: [{if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $RULES_PUSH_TOKEN}]
+  script:
+    - '# skip if main already has a newer commit (the newer pipeline will sync)'
+    - python -m rulesctl pull
+    - '# if rules/ changed → commit "chore(rules): sync from cloudflare [skip ci]" with the bot token, push -o ci.skip'

@@ -1,0 +1,11 @@
+policy:
+  required_description_prefix: "[GIT]"
+  unmanaged_description_prefixes:
+    - "Auto-block IP - SOAR"
+  wide_sources:
+    - "$all_partners"
+
+scopes:
+  - name: example.com
+    id: ""            # looked up by name if empty
+    kinds: [custom, ratelimit]

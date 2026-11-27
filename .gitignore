@@ -1,0 +1,8 @@
+.env*
+*.key
+*.pem
+plan.*
+live/
+*.log
+__pycache__/
+.venv/

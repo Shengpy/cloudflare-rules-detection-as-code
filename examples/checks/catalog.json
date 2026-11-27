@@ -1,0 +1,12 @@
+{
+  "version": "2026-01-01",
+  "checks": [
+    {"id": "S1-enforce-without-observe", "description": "New rule enforces without an observe period", "enabled": true, "level": "CRITICAL", "category": "Unmeasured enforcement", "runbook": "docs/runbooks/tasks/01-create-rule.md", "params": {"observe_actions": ["log"]}},
+    {"id": "S2-wide-enforce", "description": "Enforcing rule without a positive narrowing condition", "enabled": true, "level": "CRITICAL", "category": "Overly broad blocking", "runbook": "docs/runbooks/tasks/03-promote-observe-to-enforce.md", "params": {}},
+    {"id": "S3-wide-exception", "description": "Exception by country/ASN, wide IP range, wide list, or without source/host", "enabled": true, "level": "CRITICAL", "category": "Overly broad exception", "runbook": "docs/runbooks/tasks/05-create-exception-rule.md", "params": {"min_ipv4_prefix": 24, "min_ipv6_prefix": 48}},
+    {"id": "S4-mass-removal", "description": "Too many rules deleted or disabled in one change", "enabled": true, "level": "CRITICAL", "category": "Protection removal", "runbook": "docs/runbooks/tasks/06-disable-delete-rule.md", "params": {"limit": 3}},
+    {"id": "S5-protected-removal", "description": "Deleting/disabling an exception, or deleting a Git-managed rule", "enabled": true, "level": "CRITICAL", "category": "Protection removal", "runbook": "docs/runbooks/tasks/06-disable-delete-rule.md", "params": {}},
+    {"id": "W1-case-mismatch", "description": "lower(x) compared with a value containing upper case", "enabled": true, "level": "WARN", "category": "Never matches", "runbook": "docs/runbooks/tasks/04-tune-rule.md", "params": {}},
+    {"id": "W2-field-mismatch", "description": "Field compared with a value it can never contain", "enabled": true, "level": "WARN", "category": "Never matches", "runbook": "docs/runbooks/tasks/04-tune-rule.md", "params": {}}
+  ]
+}
